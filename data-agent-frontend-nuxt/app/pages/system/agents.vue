@@ -369,6 +369,7 @@
 </template>
 
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm/index';
 import type { Agent } from '~/services/agent/index';
 import agentService from '~/services/agent/index';
 import { useCrudPage } from '~/composables/useCrudPage/index';

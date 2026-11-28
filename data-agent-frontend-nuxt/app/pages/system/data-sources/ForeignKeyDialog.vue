@@ -181,6 +181,7 @@
 </template>
 
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm/index';
 import datasourceService from '@/services/datasource';
 import type { LogicalRelation } from '@/services/datasource';
 

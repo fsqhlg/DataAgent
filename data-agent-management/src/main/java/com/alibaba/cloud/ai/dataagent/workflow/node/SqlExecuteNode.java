@@ -175,6 +175,7 @@ public class SqlExecuteNode implements NodeAction {
 	private ExecutedSqlResult executeAndStoreResult(OverAllState state, Integer currentStep, String sqlQuery,
 			DbConfigBO dbConfig, DbQueryParameter dbQueryParameter, Accessor dbAccessor, Map<String, Object> result)
 			throws Exception {
+		log.info("【我的网关】即将执行: {}", sqlQuery);
 		ResultSetBO resultSetBO = dbAccessor.executeSqlAndReturnObject(dbConfig, dbQueryParameter);
 		String strResultSetJson = JsonUtil.getObjectMapper().writeValueAsString(resultSetBO);
 

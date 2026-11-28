@@ -401,6 +401,7 @@
 </template>
 
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm/index';
 import semanticModelService, {
 	type SemanticModel,
 	type SemanticModelAddDto,

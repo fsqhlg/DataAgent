@@ -407,6 +407,7 @@
 </template>
 
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm/index';
 import agentService from '~/services/agent/index';
 import { promptService, type PromptConfig } from '~/services/prompt/index';
 import { useCrudPage } from '~/composables/useCrudPage/index';

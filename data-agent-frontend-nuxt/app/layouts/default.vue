@@ -311,6 +311,7 @@
 </template>
 
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm/index';
 import BaseDrawer from '../components/BaseDrawer/index.vue';
 import agentService from '~/services/agent/index';
 import modelConfigService from '~/services/modelConfig/index';

@@ -263,6 +263,7 @@
 </template>
 
 <script setup lang="ts">
+import { useConfirm } from '~/composables/useConfirm/index';
 import datasourceService, { type Datasource } from '@/services/datasource';
 import agentDatasourceService from '@/services/agentDatasource';
 import DatasourceFormDialog from './DatasourceFormDialog.vue';
