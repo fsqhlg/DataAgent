@@ -89,12 +89,12 @@ public class SqlSecurityValidator {
 		}
 		catch (StackOverflowError e) {
 			log.warn("SQL security validation exceeded stack depth: sqlHash={}", sqlHash(sql));
-			return ValidationResult.of(Level.INVALID, UNKNOWN, "PARSE_ERROR");
+			return ValidationResult.of(Level.INVALID, UNKNOWN, "INTERNAL");
 		}
 		catch (Exception e) {
 			log.warn("SQL security validation failed internally: {} sqlHash={}", e.getClass().getSimpleName(),
 					sqlHash(sql));
-			return ValidationResult.of(Level.INVALID, UNKNOWN, "PARSE_ERROR");
+			return ValidationResult.of(Level.INVALID, UNKNOWN, "INTERNAL");
 		}
 	}
 
@@ -181,7 +181,7 @@ public class SqlSecurityValidator {
 			}
 		}
 		catch (Exception e) {
-			findings.add("PARSE_ERROR", Level.INVALID);
+			findings.add("INTERNAL", Level.INVALID);
 			log.debug("Failed to inspect table names: {} sqlHash={}", e.getClass().getSimpleName(), sqlHash);
 		}
 
@@ -190,7 +190,7 @@ public class SqlSecurityValidator {
 			select.accept(auditor, null);
 		}
 		catch (Exception | StackOverflowError e) {
-			findings.add("PARSE_ERROR", Level.INVALID);
+			findings.add("INTERNAL", Level.INVALID);
 			log.debug("Failed to inspect select AST: {} sqlHash={}", e.getClass().getSimpleName(), sqlHash);
 		}
 
@@ -200,14 +200,18 @@ public class SqlSecurityValidator {
 	}
 
 	private static boolean hasTopLevelLimit(Select select) {
+		// A parenthesized top-level query can carry its own LIMIT:
+		// "(SELECT ...) LIMIT 10" stores it on ParenthesedSelect, not on the inner
+		// PlainSelect.
+		if (select.getLimit() != null) {
+			return true;
+		}
+
 		if (select instanceof ParenthesedSelect parenthesedSelect) {
 			Select inner = parenthesedSelect.getSelect();
 			return inner != null && hasTopLevelLimit(inner);
 		}
 		if (select instanceof SetOperationList setOperationList) {
-			if (setOperationList.getLimit() != null) {
-				return true;
-			}
 			List<Select> selects = setOperationList.getSelects();
 			if (selects.isEmpty()) {
 				return false;
@@ -217,7 +221,7 @@ public class SqlSecurityValidator {
 			Select last = selects.get(selects.size() - 1);
 			return last instanceof PlainSelect plainSelect && plainSelect.getLimit() != null;
 		}
-		return select.getLimit() != null;
+		return false;
 	}
 
 	private static String schemaOf(String tableName) {
@@ -239,6 +243,11 @@ public class SqlSecurityValidator {
 	/**
 	 * Detect comments outside string literals and quoted identifiers. JSqlParser strips
 	 * comments during parsing, so this check must run on the raw text.
+	 *
+	 * <p>
+	 * Known limitation (P2): MySQL requires whitespace after {@code --} for a comment, so
+	 * {@code SELECT 5--3} is subtraction but is flagged here. Documented in
+	 * {@code docs/sql-guard-cases.md}; intentionally not fixed in v1.
 	 */
 	private static boolean containsComment(String sql) {
 		int index = 0;
