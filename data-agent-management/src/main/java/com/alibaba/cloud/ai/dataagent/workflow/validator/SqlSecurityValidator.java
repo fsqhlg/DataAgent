@@ -200,9 +200,8 @@ public class SqlSecurityValidator {
 	}
 
 	private static boolean hasTopLevelLimit(Select select) {
-		// A parenthesized top-level query can carry its own LIMIT:
-		// "(SELECT ...) LIMIT 10" stores it on ParenthesedSelect, not on the inner
-		// PlainSelect.
+		// Top-level LIMIT on any Select form; for ParenthesedSelect it sits on the
+		// wrapper, not the inner PlainSelect.
 		if (select.getLimit() != null) {
 			return true;
 		}
