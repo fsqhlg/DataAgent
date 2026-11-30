@@ -520,4 +520,46 @@ class SqlExecuteNodeTest {
 		assertEquals(largeData, execution.finalResult().get(SQL_RESULT_LIST_MEMORY));
 	}
 
+	@Test
+	void shadow_deleteStatement_logsIntentAndDoesNotBlock() throws Exception {
+		OverAllState state = createTestState();
+		setupBasicState(state);
+		String sql = "DELETE FROM orders";
+		state.updateState(Map.of(SQL_GENERATE_OUTPUT, sql));
+		setupBasicMocks();
+
+		ResultSetBO resultSetBO = new ResultSetBO();
+		resultSetBO.setColumn(List.of("id"));
+		resultSetBO.setData(List.of(Map.of("id", "1")));
+		when(accessor.executeSqlAndReturnObject(any(), any())).thenReturn(resultSetBO);
+
+		NodeExecution execution = execute(sqlExecuteNode.apply(state), SQL_EXECUTE_NODE_OUTPUT);
+
+		ArgumentCaptor<DbQueryParameter> query = ArgumentCaptor.forClass(DbQueryParameter.class);
+		verify(accessor).executeSqlAndReturnObject(any(DbConfigBO.class), query.capture());
+		assertEquals(sql, query.getValue().getSql());
+		assertEquals(SqlRetryDto.empty(), execution.finalResult().get(SQL_REGENERATE_REASON));
+	}
+
+	@Test
+	void shadow_selectIntoOutfile_logsIntentAndDoesNotBlock() throws Exception {
+		OverAllState state = createTestState();
+		setupBasicState(state);
+		String sql = "SELECT * FROM orders LIMIT 10 INTO OUTFILE '/tmp/x'";
+		state.updateState(Map.of(SQL_GENERATE_OUTPUT, sql));
+		setupBasicMocks();
+
+		ResultSetBO resultSetBO = new ResultSetBO();
+		resultSetBO.setColumn(List.of("id"));
+		resultSetBO.setData(List.of(Map.of("id", "1")));
+		when(accessor.executeSqlAndReturnObject(any(), any())).thenReturn(resultSetBO);
+
+		NodeExecution execution = execute(sqlExecuteNode.apply(state), SQL_EXECUTE_NODE_OUTPUT);
+
+		ArgumentCaptor<DbQueryParameter> query = ArgumentCaptor.forClass(DbQueryParameter.class);
+		verify(accessor).executeSqlAndReturnObject(any(DbConfigBO.class), query.capture());
+		assertEquals(sql, query.getValue().getSql());
+		assertEquals(SqlRetryDto.empty(), execution.finalResult().get(SQL_REGENERATE_REASON));
+	}
+
 }
