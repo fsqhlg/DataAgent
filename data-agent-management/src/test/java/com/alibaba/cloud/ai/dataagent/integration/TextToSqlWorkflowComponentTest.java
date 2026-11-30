@@ -34,6 +34,7 @@ import com.alibaba.cloud.ai.dataagent.util.DatabaseUtil;
 import com.alibaba.cloud.ai.dataagent.util.JsonUtil;
 import com.alibaba.cloud.ai.dataagent.workflow.node.SqlExecuteNode;
 import com.alibaba.cloud.ai.dataagent.workflow.node.SqlGenerateNode;
+import com.alibaba.cloud.ai.dataagent.workflow.validator.SqlSecurityValidator;
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.alibaba.cloud.ai.graph.state.strategy.ReplaceStrategy;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,7 +91,8 @@ class TextToSqlWorkflowComponentTest {
 	@BeforeEach
 	void setUp() {
 		sqlGenerateNode = new SqlGenerateNode(nl2SqlService, properties);
-		sqlExecuteNode = new SqlExecuteNode(databaseUtil, nl2SqlService, llmService, properties);
+		sqlExecuteNode = new SqlExecuteNode(databaseUtil, nl2SqlService, llmService, properties,
+				new SqlSecurityValidator());
 	}
 
 	@Test

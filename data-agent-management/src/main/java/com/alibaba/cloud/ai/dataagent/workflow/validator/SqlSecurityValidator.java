@@ -290,7 +290,7 @@ public class SqlSecurityValidator {
 		return sql.length();
 	}
 
-	private static String sqlHash(String sql) {
+	public static String sqlHash(String sql) {
 		if (sql == null) {
 			return "null";
 		}

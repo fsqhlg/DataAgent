@@ -43,6 +43,8 @@ import com.alibaba.cloud.ai.dataagent.util.FluxUtil;
 import com.alibaba.cloud.ai.dataagent.util.JsonUtil;
 import com.alibaba.cloud.ai.dataagent.util.PlanProcessUtil;
 import com.alibaba.cloud.ai.dataagent.util.StateUtil;
+import com.alibaba.cloud.ai.dataagent.workflow.validator.SqlSecurityValidator;
+import com.alibaba.cloud.ai.dataagent.workflow.validator.ValidationResult;
 import com.alibaba.cloud.ai.graph.GraphResponse;
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.alibaba.cloud.ai.graph.action.NodeAction;
@@ -83,6 +85,8 @@ public class SqlExecuteNode implements NodeAction {
 
 	private final DataAgentProperties properties;
 
+	private final SqlSecurityValidator sqlSecurityValidator;
+
 	private static final int SAMPLE_DATA_NUMBER = 20;
 
 	private static final BeanOutputConverter<DisplayStyleBO> DISPLAY_STYLE_CONVERTER = new BeanOutputConverter<>(
@@ -108,6 +112,23 @@ public class SqlExecuteNode implements NodeAction {
 
 		// Dynamically get the data source configuration for an agent
 		DbConfigBO dbConfig = databaseUtil.getAgentDbConfig(agentId);
+
+		// Shadow mode: log the validator decision only; the main SQL path is untouched.
+		try {
+			String sqlToValidate = sqlQuery.trim();
+			long startNanos = System.nanoTime();
+			ValidationResult validationResult = sqlSecurityValidator.validate(sqlToValidate);
+			long costMs = (System.nanoTime() - startNanos) / 1_000_000L;
+			log.info(
+					"[SQL-GUARD][SHADOW] agentId={} level={} reason={} statementType={} allowed={} sqlHash={} costMs={} sqlPreview={}",
+					agentId, validationResult.level(), validationResult.reason(), validationResult.statementType(),
+					validationResult.allowed(), SqlSecurityValidator.sqlHash(sqlToValidate), costMs,
+					sqlPreview(sqlToValidate));
+		}
+		catch (Exception e) {
+			log.warn("[SQL-GUARD][SHADOW] agentId={} sqlHash={} error={}", agentId,
+					SqlSecurityValidator.sqlHash(sqlQuery), e.toString());
+		}
 
 		return executeSqlQuery(state, currentStep, sqlQuery, dbConfig, agentId);
 	}
@@ -300,6 +321,14 @@ public class SqlExecuteNode implements NodeAction {
 		DisplayStyleBO displayStyle = new DisplayStyleBO();
 		displayStyle.setType("table");
 		return displayStyle;
+	}
+
+	private static String sqlPreview(String sql) {
+		if (sql == null) {
+			return "";
+		}
+		String preview = sql.length() > 200 ? sql.substring(0, 200) : sql;
+		return preview.replace('\r', ' ').replace('\n', ' ').replace('\t', ' ');
 	}
 
 	private record ExecutedSqlResult(ResultSetBO resultSet) {
