@@ -33,6 +33,8 @@
 
 <br/>
 
+> **分支说明**：本仓库是 [`spring-ai-alibaba/DataAgent`](https://github.com/spring-ai-alibaba/DataAgent) 的公开 fork；`main` 与上游保持一致，我的 SQL 安全网关改动在 [`feat/sql-guard`](https://github.com/fsqhlg/DataAgent/tree/feat/sql-guard) 分支，贡献说明见 [CONTRIBUTION.md](CONTRIBUTION.md)。
+
 ## 📖 项目简介
 
 **DataAgent** 是一个基于 **Spring AI Alibaba Graph** 打造的企业级智能数据分析 Agent。它超越了传统的 Text-to-SQL 工具，进化为一个能够执行 **Python 深度分析**、生成 **多维度图表报告** 的 AI 智能数据分析师。
@@ -54,9 +56,16 @@
 | **MCP 服务器** | 遵循 MCP 协议，支持作为 Tool Server 对外提供 NL2SQL 和 智能体管理能力。 |
 | **API Key 管理** | 完善的 API Key 生命周期管理，支持细粒度的权限控制。 |
 
-### SQL 安全网关（二次开发）
+### SQL 安全网关（本分支改动）
 
-AI 生成的 SQL 按不可信输入处理：`SqlExecuteNode` 在执行前使用 JSqlParser 5.4 做结构化分级并记录决策日志，先以影子模式校准真实流量，当前 v1 只对 `INTENT` 硬拦且不会把写操作送入重生成；`GENERATION` / `INVALID` 仍仅观测，MySQL 只读账号负责数据库层兜底。2026-12-01 的 8/6/1 小评测中，8 条正常 SQL 全部 PASS（误报率 0/8），6 条恶意 SQL 全部 INTENT（硬拦 6/6），1 条版本注释绕过被识别为 INVALID 但不硬拦；该结果不代表生产流量或 NL2SQL 准确率。详见[判定矩阵、边界与评测](docs/sql-guard.md)、[标准用例](docs/sql-guard-cases.md)和[审查记录](docs/review-log.md)。
+> 把 LLM 生成 SQL 从“提示词软约束”补成“执行前确定性分级校验”：只对 `INTENT` 硬拦，`GENERATION`/`INVALID` 观测放行；先影子校准，再上线。
+
+- **问题**：上游靠提示词要求只读 `SELECT`；默认业务库使用 root 账号、MySQL URL 带 `allowMultiQueries=true`；应用层没有语句类型校验。
+- **做法**：基于 JSqlParser 5.4 解析 AST，按 `PASS/GENERATION/INVALID/INTENT` 四级输出判定与原因码；`INTENT` 在 `Mono` 外抛异常，不进重试；`GENERATION`/`INVALID` 只记录、放行。
+- **证据**：34 条参数化校验用例 + 19 条节点用例；8/6/1 小评测正常 `0/8` 误报、恶意 `6/6` 拦截；冷 198ms / 热 7ms（小样本）。
+- **边界**：只硬拦 `INTENT`；注释绕过、`GENERATION`/`INVALID` 不硬拦；v1 只覆盖 MySQL 与 `SqlExecuteNode`；只读账号兜底。
+
+**我 vs 上游**：[贡献说明](CONTRIBUTION.md) ｜ [分支 diff](https://github.com/fsqhlg/DataAgent/compare/main...feat/sql-guard) ｜ [判定矩阵](docs/sql-guard.md) ｜ [标准用例](docs/sql-guard-cases.md) ｜ [审查记录](docs/review-log.md)
 
 ## 🏗️ 项目结构
 
