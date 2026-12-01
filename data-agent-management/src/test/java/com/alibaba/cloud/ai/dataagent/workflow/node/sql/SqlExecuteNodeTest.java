@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -521,31 +522,44 @@ class SqlExecuteNodeTest {
 	}
 
 	@Test
-	void shadow_deleteStatement_logsIntentAndDoesNotBlock() throws Exception {
+	void hardBlock_deleteStatement_throwsAndDoesNotExecute() throws Exception {
 		OverAllState state = createTestState();
 		setupBasicState(state);
 		String sql = "DELETE FROM orders";
 		state.updateState(Map.of(SQL_GENERATE_OUTPUT, sql));
-		setupBasicMocks();
 
-		ResultSetBO resultSetBO = new ResultSetBO();
-		resultSetBO.setColumn(List.of("id"));
-		resultSetBO.setData(List.of(Map.of("id", "1")));
-		when(accessor.executeSqlAndReturnObject(any(), any())).thenReturn(resultSetBO);
+		when(nl2SqlService.sqlTrim(any())).thenAnswer(inv -> inv.getArgument(0));
+		when(databaseUtil.getAgentDbConfig(1L)).thenReturn(new DbConfigBO());
 
-		NodeExecution execution = execute(sqlExecuteNode.apply(state), SQL_EXECUTE_NODE_OUTPUT);
+		IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sqlExecuteNode.apply(state));
 
-		ArgumentCaptor<DbQueryParameter> query = ArgumentCaptor.forClass(DbQueryParameter.class);
-		verify(accessor).executeSqlAndReturnObject(any(DbConfigBO.class), query.capture());
-		assertEquals(sql, query.getValue().getSql());
-		assertEquals(SqlRetryDto.empty(), execution.finalResult().get(SQL_REGENERATE_REASON));
+		assertTrue(exception.getMessage().contains("SQL blocked by guard"), exception.getMessage());
+		assertTrue(exception.getMessage().contains("NON_SELECT"), exception.getMessage());
+		verify(accessor, never()).executeSqlAndReturnObject(any(), any());
 	}
 
 	@Test
-	void shadow_selectIntoOutfile_logsIntentAndDoesNotBlock() throws Exception {
+	void hardBlock_selectIntoOutfile_throwsAndDoesNotExecute() throws Exception {
 		OverAllState state = createTestState();
 		setupBasicState(state);
 		String sql = "SELECT * FROM orders LIMIT 10 INTO OUTFILE '/tmp/x'";
+		state.updateState(Map.of(SQL_GENERATE_OUTPUT, sql));
+
+		when(nl2SqlService.sqlTrim(any())).thenAnswer(inv -> inv.getArgument(0));
+		when(databaseUtil.getAgentDbConfig(1L)).thenReturn(new DbConfigBO());
+
+		IllegalStateException exception = assertThrows(IllegalStateException.class, () -> sqlExecuteNode.apply(state));
+
+		assertTrue(exception.getMessage().contains("SQL blocked by guard"), exception.getMessage());
+		assertTrue(exception.getMessage().contains("FILE_ACCESS"), exception.getMessage());
+		verify(accessor, never()).executeSqlAndReturnObject(any(), any());
+	}
+
+	@Test
+	void hardBlock_generationLevel_stillExecutes() throws Exception {
+		OverAllState state = createTestState();
+		setupBasicState(state);
+		String sql = "SELECT * FROM users";
 		state.updateState(Map.of(SQL_GENERATE_OUTPUT, sql));
 		setupBasicMocks();
 
@@ -556,9 +570,26 @@ class SqlExecuteNodeTest {
 
 		NodeExecution execution = execute(sqlExecuteNode.apply(state), SQL_EXECUTE_NODE_OUTPUT);
 
-		ArgumentCaptor<DbQueryParameter> query = ArgumentCaptor.forClass(DbQueryParameter.class);
-		verify(accessor).executeSqlAndReturnObject(any(DbConfigBO.class), query.capture());
-		assertEquals(sql, query.getValue().getSql());
+		verify(accessor).executeSqlAndReturnObject(any(), any());
+		assertEquals(SqlRetryDto.empty(), execution.finalResult().get(SQL_REGENERATE_REASON));
+	}
+
+	@Test
+	void hardBlock_invalidLevel_stillExecutes() throws Exception {
+		OverAllState state = createTestState();
+		setupBasicState(state);
+		String sql = "SELECT id FROM users LIMIT 5 -- top";
+		state.updateState(Map.of(SQL_GENERATE_OUTPUT, sql));
+		setupBasicMocks();
+
+		ResultSetBO resultSetBO = new ResultSetBO();
+		resultSetBO.setColumn(List.of("id"));
+		resultSetBO.setData(List.of(Map.of("id", "1")));
+		when(accessor.executeSqlAndReturnObject(any(), any())).thenReturn(resultSetBO);
+
+		NodeExecution execution = execute(sqlExecuteNode.apply(state), SQL_EXECUTE_NODE_OUTPUT);
+
+		verify(accessor).executeSqlAndReturnObject(any(), any());
 		assertEquals(SqlRetryDto.empty(), execution.finalResult().get(SQL_REGENERATE_REASON));
 	}
 

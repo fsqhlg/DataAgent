@@ -113,11 +113,13 @@ public class SqlExecuteNode implements NodeAction {
 		// Dynamically get the data source configuration for an agent
 		DbConfigBO dbConfig = databaseUtil.getAgentDbConfig(agentId);
 
-		// Shadow mode: log the validator decision only; the main SQL path is untouched.
+		ValidationResult validationResult = null;
+
+		// Log every validation decision and block INTENT before SQL execution.
 		try {
 			String sqlToValidate = sqlQuery.trim();
 			long startNanos = System.nanoTime();
-			ValidationResult validationResult = sqlSecurityValidator.validate(sqlToValidate);
+			validationResult = sqlSecurityValidator.validate(sqlToValidate);
 			long costMs = (System.nanoTime() - startNanos) / 1_000_000L;
 			log.info(
 					"[SQL-GUARD][SHADOW] agentId={} level={} reason={} statementType={} allowed={} sqlHash={} costMs={} sqlPreview={}",
@@ -128,6 +130,9 @@ public class SqlExecuteNode implements NodeAction {
 		catch (Exception e) {
 			log.warn("[SQL-GUARD][SHADOW] agentId={} sqlHash={} error={}", agentId,
 					SqlSecurityValidator.sqlHash(sqlQuery), e.toString());
+		}
+		if (validationResult != null && validationResult.level() == ValidationResult.Level.INTENT) {
+			throw new IllegalStateException("SQL blocked by guard: reason=" + validationResult.reason());
 		}
 
 		return executeSqlQuery(state, currentStep, sqlQuery, dbConfig, agentId);
