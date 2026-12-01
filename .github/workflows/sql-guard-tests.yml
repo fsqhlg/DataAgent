@@ -1,0 +1,64 @@
+#
+# Copyright 2024-2026 the original author or authors.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+name: SQL Guard Tests
+
+on:
+  push:
+    branches:
+      - feat/sql-guard
+  pull_request:
+    branches:
+      - feat/sql-guard
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sql-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Validator / node / eval tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run SQL guard tests
+        run: |
+          ./mvnw -pl data-agent-management -am \
+            -Dtest=SqlSecurityValidatorTest,SqlSecurityValidatorEvalTest,SqlExecuteNodeTest \
+            -Dsurefire.failIfNoSpecifiedTests=false \
+            -Dmaven-compiler-plugin.version=3.13.0 \
+            -Dmaven.compiler.proc=full test
+
+      - name: Upload surefire reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sql-guard-surefire-reports
+          path: data-agent-management/target/surefire-reports/
+          if-no-files-found: ignore

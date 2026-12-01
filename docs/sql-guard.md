@@ -87,6 +87,14 @@ SQL_GENERATE_OUTPUT
 
 这些数字只描述本次小样本，不能外推为“生产环境零误报”或“所有攻击都能拦截”。
 
+### 4.1 77 条回归评测（2026-12-01）
+
+在 8/6/1 小评测之外，新增数据驱动回归集：`SqlSecurityValidatorEvalTest` 读取 `src/test/resources/sql-guard/eval-cases.tsv`，覆盖正常 SELECT / CTE / UNION / 括号 LIMIT、非 SELECT（DELETE/UPDATE/INSERT/DROP/CREATE/TRUNCATE）、`LOAD_FILE` / `INTO OUTFILE` / `INTO DUMPFILE`、系统库、多语句、注释、字符串与反引号、无 LIMIT、`FOR UPDATE` / `FOR SHARE`、`SLEEP` / `BENCHMARK`、解析失败等 77 条。
+
+- 本地 `77/77` 通过；与 34 条参数化用例、19 条 `SqlExecuteNodeTest` 合计 130 条。
+- CI：`.github/workflows/sql-guard-tests.yml` 在 `feat/sql-guard` 的 push/PR 上运行这三组测试。
+- 定位：这是回归基线，期望值来自签字用例矩阵 + 变体，不是独立 ground truth，也不是生产流量。
+
 ## 5. 明确不做
 
 - v1 不改 GENERATION 的图状态流转；次数上限是核心验收后的可选项。

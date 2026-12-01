@@ -50,7 +50,15 @@ SQL_GENERATE_OUTPUT
 | `docs/review-log.md` | +29 | 8 条核实记录（含 AI 结论不成立的样本） |
 | `README.md` | +5 | 仓库入口说明 |
 
-合计：**19 个文件，+1045/−2**（`git diff --shortstat main...feat/sql-guard`）。
+**SQL 网关实现**：19 个文件，+1045/−2（`git diff --shortstat main...feat/sql-guard`）。
+
+包装层另外新增：
+
+| 文件 | 作用 |
+|---|---|
+| `CONTRIBUTION.md` | 本贡献说明 |
+| `SqlSecurityValidatorEvalTest.java` + `src/test/resources/sql-guard/eval-cases.tsv` | 77 条数据驱动回归评测 |
+| `.github/workflows/sql-guard-tests.yml` | CI：34 + 77 + 19 条测试 |
 
 > 分支里还有一条 baseline 提交：8 个前端文件各 +1 行 import，以及 `SqlExecuteNode` 的一行执行日志。它们不是 SQL 网关的核心改动，保留是为了分支可运行；真正的工作在上表。
 
@@ -83,8 +91,9 @@ SQL_GENERATE_OUTPUT
 ### 5.1 测试
 
 - 34 条参数化校验用例，覆盖正常 SELECT、DELETE、LOAD_FILE、INTO OUTFILE、系统库、多语句、注释、无 LIMIT 等。
+- 77 条数据驱动回归评测（`SqlSecurityValidatorEvalTest` + `eval-cases.tsv`），本地 77/77 通过；与 34 + 19 合计 130 条。
 - `SqlExecuteNodeTest` 17 → 19：2 条影子用例改写为硬拦，2 条 `GENERATION`/`INVALID` 边界用例证明“只拦 INTENT”。
-- 硬拦用例按先红后绿：主代码未硬拦时 2 红，落地后 53/53 全绿（记录在 `docs/review-log.md`）。
+- 硬拦用例按先红后绿：主代码未硬拦时 2 红，落地后 53/53 全绿（记录在 `docs/review-log.md`）；当前 CI 跑 130 条。
 
 ### 5.2 8/6/1 小评测
 
@@ -109,13 +118,13 @@ SQL_GENERATE_OUTPUT
 
 ```bash
 ./mvnw -pl data-agent-management -am \
-  -Dtest=SqlSecurityValidatorTest,SqlExecuteNodeTest \
+  -Dtest=SqlSecurityValidatorTest,SqlSecurityValidatorEvalTest,SqlExecuteNodeTest \
   -Dsurefire.failIfNoSpecifiedTests=false \
   -Dmaven-compiler-plugin.version=3.13.0 \
   -Dmaven.compiler.proc=full test
 ```
 
-更多：[判定矩阵](docs/sql-guard.md)、[标准用例](docs/sql-guard-cases.md)、[审查记录](docs/review-log.md)。
+更多：[判定矩阵](docs/sql-guard.md)、[标准用例](docs/sql-guard-cases.md)、[审查记录](docs/review-log.md)、[技术文章](docs/blog/2026-12-01-sql-guard.md)。
 
 ## 6. 已知边界
 
@@ -125,11 +134,13 @@ SQL_GENERATE_OUTPUT
 4. **fail-open 边界**：校验器异常逸出时会继续执行；高安全场景应改为 fail-closed 或至少告警。
 5. **只读账号是部署兜底**：`dataagent_ro` 的 `SELECT ON product_db.*` 不在代码里；仓库默认仍是 root 账号。
 6. **小样本**：8/6/1 评测和两个性能点不能外推为生产结论。
+7. **评测定位**：77 条是回归基线（期望值来自签字矩阵 + 变体），不是独立 ground truth，也不是生产流量。
 
 ## 7. 我负责的部分
 
 - 需求拆分、判定口径、主代码硬拦、验收由我完成；校验器实现与测试/文档有 AI 辅助。
 - 关键结论用固定参数重跑并记录在 `docs/review-log.md`，其中记录了 3 条“AI 结论不成立”的核实样本（构建参数、异常栈预期、性能推测）。
+- CI：`sql-guard-tests.yml` 在每次 push/PR 跑 34 + 77 + 19 条测试。
 - 我没有重写 DataAgent 的上游能力；我的工作是“在成熟系统里定位一个真实缺口，做窄而深的改动，并证明它按预期工作”。
 
 ## 8. 许可与归属

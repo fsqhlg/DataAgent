@@ -62,10 +62,10 @@
 
 - **问题**：上游靠提示词要求只读 `SELECT`；默认业务库使用 root 账号、MySQL URL 带 `allowMultiQueries=true`；应用层没有语句类型校验。
 - **做法**：基于 JSqlParser 5.4 解析 AST，按 `PASS/GENERATION/INVALID/INTENT` 四级输出判定与原因码；`INTENT` 在 `Mono` 外抛异常，不进重试；`GENERATION`/`INVALID` 只记录、放行。
-- **证据**：34 条参数化校验用例 + 19 条节点用例；8/6/1 小评测正常 `0/8` 误报、恶意 `6/6` 拦截；冷 198ms / 热 7ms（小样本）。
+- **证据**：34 条参数化校验用例 + 77 条回归评测 + 19 条节点用例；8/6/1 小评测正常 `0/8` 误报、恶意 `6/6` 拦截；冷 198ms / 热 7ms（小样本）。
 - **边界**：只硬拦 `INTENT`；注释绕过、`GENERATION`/`INVALID` 不硬拦；v1 只覆盖 MySQL 与 `SqlExecuteNode`；只读账号兜底。
 
-**我 vs 上游**：[贡献说明](CONTRIBUTION.md) ｜ [分支 diff](https://github.com/fsqhlg/DataAgent/compare/main...feat/sql-guard) ｜ [判定矩阵](docs/sql-guard.md) ｜ [标准用例](docs/sql-guard-cases.md) ｜ [审查记录](docs/review-log.md)
+**我 vs 上游**：[贡献说明](CONTRIBUTION.md) ｜ [分支 diff](https://github.com/fsqhlg/DataAgent/compare/main...feat/sql-guard) ｜ [判定矩阵](docs/sql-guard.md) ｜ [标准用例](docs/sql-guard-cases.md) ｜ [审查记录](docs/review-log.md) ｜ [技术文章](docs/blog/2026-12-01-sql-guard.md)
 
 ## 🏗️ 项目结构
 
