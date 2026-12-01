@@ -55,7 +55,7 @@ SQL_GENERATE_OUTPUT
 
 ### 方法
 
-从已签字的同一标准用例表中选取 8 条正常 SQL、6 条恶意 SQL 和 1 条版本注释绕过，直接调用真实 `SqlSecurityValidator.validate()`。期望的 level、statementType、reason 均来自用例表；原始输出见 `D:\Downloads\sql-guard-eval-2026-12-01.log`，用例脚本为同目录 `sql-guard-eval-2026-12-01.jsh`。先运行一次 `SqlSecurityValidatorTest` 生成 Surefire 报告，再执行 `D:\Downloads\run-sql-guard-eval.ps1` 即可复跑并覆盖原始日志。
+从已签字的同一标准用例表中选取 8 条正常 SQL、6 条恶意 SQL 和 1 条版本注释绕过，直接调用真实 `SqlSecurityValidator.validate()`。期望的 level、statementType、reason 均来自用例表；原始输出见 `sql-guard-eval-2026-12-01.log`，用例脚本为同目录 `sql-guard-eval-2026-12-01.jsh`。先运行一次 `SqlSecurityValidatorTest` 生成 Surefire 报告，再执行 `run-sql-guard-eval.ps1` 即可复跑并覆盖原始日志。
 
 本评测测量的是**安全校验器在 15 条既定 SQL 上的表现**，不是 NL2SQL 准确率，也不是生产流量统计或性能基准。
 
