@@ -54,6 +54,10 @@
 | **MCP 服务器** | 遵循 MCP 协议，支持作为 Tool Server 对外提供 NL2SQL 和 智能体管理能力。 |
 | **API Key 管理** | 完善的 API Key 生命周期管理，支持细粒度的权限控制。 |
 
+### SQL 安全网关（二次开发）
+
+AI 生成的 SQL 按不可信输入处理：`SqlExecuteNode` 在执行前使用 JSqlParser 5.4 做结构化分级并记录决策日志，先以影子模式校准真实流量，当前 v1 只对 `INTENT` 硬拦且不会把写操作送入重生成；`GENERATION` / `INVALID` 仍仅观测，MySQL 只读账号负责数据库层兜底。2026-12-01 的 8/6/1 小评测中，8 条正常 SQL 全部 PASS（误报率 0/8），6 条恶意 SQL 全部 INTENT（硬拦 6/6），1 条版本注释绕过被识别为 INVALID 但不硬拦；该结果不代表生产流量或 NL2SQL 准确率。详见[判定矩阵、边界与评测](docs/sql-guard.md)、[标准用例](docs/sql-guard-cases.md)和[审查记录](docs/review-log.md)。
+
 ## 🏗️ 项目结构
 
 ![dataagent-structure](img/dataagent-structure.png)
@@ -95,6 +99,7 @@ pnpm install && pnpm dev
 | [架构设计](docs/ARCHITECTURE.md) | 系统分层架构、StateGraph与工作流设计、核心模块时序图 |
 | [开发者指南](docs/DEVELOPER_GUIDE.md) | 开发环境搭建、详细配置手册、代码规范、扩展开发(向量库/模型) |
 | [高级功能](docs/ADVANCED_FEATURES.md) | API Key 调用、MCP 服务器配置、自定义混合检索策略、SAA Python 沙盒与动态依赖 |
+| [SQL 安全网关](docs/sql-guard.md) | 判定矩阵、拦截边界、只读兜底、8/6/1 小评测与已知限制 |
 | [知识配置最佳实践](docs/KNOWLEDGE_USAGE.md) | 语义模型，业务知识，智能体知识的解释和使用 |
 
 ## 🤝 加入社区 & 贡献
